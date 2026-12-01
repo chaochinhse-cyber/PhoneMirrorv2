@@ -1,0 +1,51 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Giải nén project
+        run: |
+          for z in *.zip; do
+            [ -e "$z" ] || continue
+            unzip -o "$z"
+          done
+          ls
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Chấp nhận license Android SDK
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | head -n1)
+          yes | "$SDKM" --licenses > /dev/null || true
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - name: Build APK
+        working-directory: PhoneMirrorApp
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Đổi tên APK
+        run: cp PhoneMirrorApp/app/build/outputs/apk/debug/app-debug.apk PhoneMirror.apk
+
+      - name: Đăng APK lên Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Phone Mirror build ${{ github.run_number }}
+          files: PhoneMirror.apk
